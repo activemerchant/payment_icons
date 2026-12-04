@@ -3690,3 +3690,7 @@
   name: troy
   label: TROY
   group: credit_cards
+-
+  name: carnet
+  label: CARNET
+  group: credit_cards
