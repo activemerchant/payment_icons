@@ -3692,5 +3692,5 @@
   group: credit_cards
 -
   name: carnet
-  label: CARNET
+  label: Carnet
   group: credit_cards
