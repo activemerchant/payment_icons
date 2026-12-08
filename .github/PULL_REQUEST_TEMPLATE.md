@@ -41,6 +41,6 @@ We have found free online SVG editor https://www.freecodeformat.com/svg-editor.p
 ```
 
 #### If the icons are intended for use by Shopify, please provide the following info:
-Who are you working with at Shopify? (avoid adding personal details, provide github handle(preferred) or first name and last name)
+Who are you working with at Shopify? (provide their public GitHub handle only; do not add names or other personal details)
 
 What's the expected date of this change to deploy on Shopify?
