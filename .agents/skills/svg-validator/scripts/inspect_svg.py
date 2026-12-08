@@ -15,6 +15,33 @@ SVG_NS = "http://www.w3.org/2000/svg"
 OUTER_PATH = "M35 0H3C1.3 0 0 1.3 0 3v18c0 1.7 1.4 3 3 3h32c1.7 0 3-1.3 3-3V3c0-1.7-1.4-3-3-3z"
 INNER_PATH = "M35 1c1.1 0 2 .9 2 2v18c0 1.1-.9 2-2 2H3c-1.1 0-2-.9-2-2V3c0-1.1.9-2 2-2h32"
 NON_PAINTED = {"title", "desc", "defs", "metadata"}
+# Thresholds of the repository's CI test, which counts 1 KB as 1,024 bytes.
+SOFT_LIMIT_BYTES = 10 * 1024
+HARD_LIMIT_BYTES = 15 * 1024
+BLACK = {None, "", "#000", "#000000", "black"}
+
+
+def pixels(value):
+    match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]*)?|\.[0-9]+)(px)?\s*", value or "")
+    return float(match.group(1)) if match else None
+
+
+def border_record(root):
+    """Find the border element the CI test accepts: a root path with opacity, or a root rect with stroke-opacity or opacity."""
+    for tag, kind in ((f"{{{SVG_NS}}}path", "path"), (f"{{{SVG_NS}}}rect", "rect")):
+        for element in root.findall(tag):
+            if kind == "path" and "opacity" in element.attrib:
+                opacity, color = element.get("opacity"), element.get("fill")
+            elif kind == "rect" and ("stroke-opacity" in element.attrib or "opacity" in element.attrib):
+                opacity, color = element.get("stroke-opacity") or element.get("opacity"), element.get("stroke")
+            else:
+                continue
+            try:
+                opacity_is_07 = abs(float(opacity) - 0.07) <= 0.001
+            except ValueError:
+                opacity_is_07 = False
+            return {"kind": kind, "attributes": dict(element.attrib), "opacity_is_07": opacity_is_07, "black": color in BLACK}
+    return None
 
 
 def local_name(name):
@@ -33,7 +60,10 @@ def element_record(element, index):
 def inspect_bytes(raw):
     result = {
         "size_bytes": len(raw),
-        "preferred_size_under_10000_bytes": len(raw) < 10000,
+        "soft_limit_bytes": SOFT_LIMIT_BYTES,
+        "hard_limit_bytes": HARD_LIMIT_BYTES,
+        "under_soft_limit": len(raw) < SOFT_LIMIT_BYTES,
+        "under_hard_limit": len(raw) < HARD_LIMIT_BYTES,
         "xml_parseable": False,
         "limitations": "Source inspection only. Verify geometry, effective styles, references, and visual quality before a verdict.",
     }
@@ -71,6 +101,10 @@ def inspect_bytes(raw):
     result["xml_parseable"] = True
     result["root"] = element_record(root, 0)
     result["root_has_required_default_namespace"] = ("", SVG_NS) in namespaces
+    result["dimensions_are_38_by_24"] = pixels(root.get("width")) == 38 and pixels(root.get("height")) == 24
+    result["viewbox_is_0_0_38_24"] = root.get("viewBox") == "0 0 38 24"
+    first_child = next(iter(root), None)
+    result["title_is_first_child"] = first_child is not None and first_child.tag == f"{{{SVG_NS}}}title"
     elements = list(root.iter())
     indices = {element: index for index, element in enumerate(elements)}
     result["element_counts"] = dict(sorted(Counter(local_name(element.tag) for element in elements).items()))
@@ -81,6 +115,8 @@ def inspect_bytes(raw):
     ids = [element.get("id") for element in elements if "id" in element.attrib]
     result["ids"] = ids
     result["duplicate_ids"] = [value for value, count in Counter(ids).items() if count > 1]
+    result["ids_without_pi_prefix"] = [value for value in ids if not value.startswith("pi-")]
+    result["border_element"] = border_record(root)
 
     painted = [element for element in root if local_name(element.tag) not in NON_PAINTED]
     result["root_children"] = [element_record(element, indices[element]) for element in root]
@@ -112,6 +148,11 @@ def inspect_bytes(raw):
                 result["inline_styles"].append(entry)
             if attr in {"href", "src", "aria-labelledby", "aria-describedby"} or re.search(r"url\s*\(", value, re.I):
                 result["references"].append(entry)
+    result["images"] = []
+    for element in elements:
+        if local_name(element.tag) in {"image", "img"}:
+            href = element.get("href") or element.get("{http://www.w3.org/1999/xlink}href") or ""
+            result["images"].append({"index": indices[element], "href_start": href[:40], "base64_png": href.startswith("data:image/png;base64")})
     result["decoded_base64_marker"] = any(
         re.search("base64", value, re.I)
         for element in elements for value in [*element.attrib.values(), element.text or "", element.tail or ""]

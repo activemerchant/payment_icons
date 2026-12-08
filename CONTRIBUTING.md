@@ -97,7 +97,11 @@ bundle exec rake lint:file_scope
 
 **Note:** The icon name is the `name` value from `db/payment_icons.yml` (which matches the SVG filename without `.svg`).
 
-### 5. Submit Pull Request
+### 5. Check With an AI Agent (Optional)
+
+If you use an AI coding agent, it can review your icon with the `svg-validator` skill in [`.agents/skills/svg-validator/`](.agents/skills/svg-validator/SKILL.md). The skill checks the rules on this page, checks your `db/payment_icons.yml` change, and writes a local report with a rendered preview. It does not replace the tests above. Its rendering step requires macOS.
+
+### 6. Submit Pull Request
 
 Push your changes and open a pull request. Our maintainers will review it!
 
@@ -124,8 +128,8 @@ All icons must follow these guidelines. The **markup** and **requirements** are 
 - Any letter following a number MUST be uppercase
 - NO underscores, hyphens, or special characters allowed
 
-**Valid names:** `visa`, `mastercard`, `applePay`, `visa2Card`
-**Invalid names:** `apple_pay`, `visa-card`, `visa1card`, `VisaCard`
+**Valid names:** `visa`, `mastercard`, `applepay`, `visa2Card`
+**Invalid names:** `applePay`, `apple_pay`, `visa-card`, `visa1card`, `VisaCard`
 
 **For MODIFIED icons:**
 Existing icons with underscores (e.g., `apple_pay`) are grandfathered to avoid breaking existing integrations. You don't need to rename when updating the design.
@@ -142,7 +146,7 @@ Existing icons with underscores (e.g., `apple_pay`) are grandfathered to avoid b
 
 ### ✅ File Size Requirements
 
-- **Hard limit:** 15KB maximum (enforced for new icons)
+- **Hard limit:** 15KB maximum (enforced for new and modified icons; 1KB = 1,024 bytes)
 - **Soft limit:** 10KB recommended for optimal performance
 
 Icons over 10KB will receive optimization suggestions. Run SVGO to optimize:
@@ -328,7 +332,7 @@ bundle exec rake lint:file_scope
 
 ### ❌ "Icon name contains invalid characters"
 **Problem:** Name has underscores or hyphens
-**Fix:** Use `applePay` instead of `apple_pay`, or `visaCard` instead of `visa-card`
+**Fix:** Use `applepay` instead of `apple_pay`, or `visacard` instead of `visa-card`
 
 ### ❌ "Icon is too large (18KB)"
 **Problem:** File size exceeds 15KB limit

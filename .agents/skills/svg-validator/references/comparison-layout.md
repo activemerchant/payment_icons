@@ -23,7 +23,7 @@ Use a new review folder outside the repository clone, such as `/tmp/svg-validato
 
 ## File size labels
 
-The renderer measures the source SVG bytes, including any terminal line ending, and adds a label such as **SVG file size: 2.37 KB (2,367 bytes)**. KB means 1,000 bytes, consistent with the preferred 10,000-byte target. These labels describe the SVG source, not the generated PNG. Size remains advisory.
+The renderer measures the source SVG bytes, including any terminal line ending, and adds a label such as **SVG file size: 2.31 KB (2,367 bytes)**. KB means 1,024 bytes, as in the CI size test (15 KB limit, 10 KB recommendation). These labels describe the SVG source, not the generated PNG. The report, not the image, gives the size verdict.
 
 In preview mode, place the submitted size beneath each light and dark background heading. In comparison mode, place each source's size beneath its submitted or proposed heading. If identical renders collapse into preview mode, show the submitted size. Do not enter sizes in the JSON specification; measure them from the files to avoid stale labels. A readable source can still have a measured size when rendering fails. If the file is absent or unreadable, display **SVG file size unavailable**.
 
@@ -78,7 +78,7 @@ The renderer accepts earlier specifications without `mode`. An `icon` selects pr
 uv run --no-config --no-project --default-index https://pypi.org/simple --with pillow python "$SKILL_DIR/scripts/render_comparison.py" --spec '/path/to/review/visual.json' --output '/path/to/review/validation.png'
 ```
 
-The existing script name supports both layouts. It uses Pillow, `rsvg-convert`, macOS `sandbox-exec`, and local Arial fonts. It blocks network access and rejects active content and nonlocal resource references. Preview restrictions are separate from the submission rubric and are not automatic reasons to fail an icon.
+The existing script name supports both layouts. The bundled rendering workflow requires macOS: it uses Pillow, `rsvg-convert` (Homebrew `librsvg`), macOS `sandbox-exec`, and the macOS Arial fonts. On another system, render with another local, network-isolated tool if one is available and record which one; otherwise mark the visual checks `Not checked` and report the result as INCOMPLETE. It blocks network access and rejects active content and nonlocal resource references. Preview restrictions are separate from the submission rubric and are not automatic reasons to fail an icon.
 
 The JSON output records the actual layout, render sizes, source `size_bytes` for each panel (`null` when unavailable), and failures. The top-level `bytes` field describes the generated PNG. Exit code 2 means the PNG contains an unavailable source. Inspect that reason before writing the report; other failures may produce no PNG.
 

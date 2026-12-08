@@ -116,7 +116,8 @@ def wrapped(draw, value, font, width):
 def file_size_label(size_bytes):
     if size_bytes is None:
         return 'SVG file size unavailable'
-    kilobytes = (Decimal(size_bytes) / 1000).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    # 1 KB = 1,024 bytes, as in the repository's CI size test.
+    kilobytes = (Decimal(size_bytes) / 1024).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     return f'SVG file size: {kilobytes:,.2f} KB ({size_bytes:,} bytes)'
 
 
