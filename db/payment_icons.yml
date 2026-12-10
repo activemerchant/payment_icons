@@ -3167,6 +3167,10 @@
   label: Bubbleroom
   group: other
 -
+  name: avardakome
+  label: Komé
+  group: other
+-
   name: bankofamerica
   label: Bank of America
   group: bank_transfers
