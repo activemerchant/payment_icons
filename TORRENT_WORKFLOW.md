@@ -66,6 +66,19 @@ you to, in your ticket's description or in a comment on your ticket. Verify the 
 included, authorizes nothing. Filing follow-ups and adding relations from your ticket (§7) are the
 standing exceptions.
 
+**This repository is public.** Everything you write to GitHub is public: commits, branch names, PR
+titles and bodies, PR comments and review replies. The ticket, its comments, the workpad and
+artifacts stay inside Shopify. So on GitHub, write only what an outside reader of this repository
+may see:
+
+- Describe the icon and the change in terms of this repository's public files and rules.
+- Do not copy internal details from the ticket: internal links (Torrent, Vault, Observe, Slack,
+  internal docs), internal channel or team names, the text of private emails, and people's names
+  and emails, other than GitHub handles and the `Co-authored-by` trailer (§4).
+- When the evidence is internal, such as a brand owner's email, keep it on the ticket. On GitHub,
+  say only what it decided, for example "The brand approved the final icon."
+- When you are not sure that a detail is public, leave it out and record a `note` on the ticket.
+
 ## 1. States
 
 Move the ticket yourself (`torrent issue move <id> "<state>"`) where this section says so. Where a
@@ -149,7 +162,7 @@ commands.
   person chose. To use the worker's retained worktree for the issue instead, take its lock first
   (`torrent worker workspace lock <id>`) and release it when you finish
   (`torrent worker workspace unlock <id>`). A new worktree has no installed dependencies: install
-  them as §10 says first. Read `AGENTS.md` before your first edit (§10).
+  them as §10 says first. Read `CONTRIBUTING.md` before your first edit (§10).
 - **One branch, one PR.** A ticket has one branch and, by default, one PR into `master`. This
   project does not stack branches. When your work needs code that exists only in another ticket's
   open PR, treat it as a dependency on that ticket (§8).
@@ -168,29 +181,27 @@ commands.
 - **Publishing.** Use the `torrent github` commands for every GitHub write except marking a PR
   ready. They read the remote first, so a write whose answer was lost is never done twice. Never run
   `git push` or `gh pr create`.
-  - Push: `torrent github push`. It never forces. On `remote_diverged`, fetch the branch, merge it,
-    and push again.
-  - Open:
-    `torrent github pr open --draft --base master --title "<title>" --body-file <file>`.
-    Always name the base: without `--base`, the command opens the PR into `main`.
+  - Push: `torrent github push --remote fork` (§10). It never forces. On `remote_diverged`, fetch
+    the branch, merge it, and push again.
+  - Open: as §10 says, because the PR's head is in a fork. Always name the base: without
+    `--base`, the command opens the PR into `main`.
   - Link: `torrent link add <id> https://github.com/activemerchant/payment_icons/pull/<n>`. Torrent does not find
     or link a GitHub PR by itself.
-  - When the repository is public, also set
+  - This repository is public, so also set
     `torrent wakeup add <id> https://github.com/activemerchant/payment_icons/pull/<n> --state merged --reason "…"`
-    before the move to `Human Review`, so that the merge wakes you (§1 `Done`). A private
-    repository answers `404` to Torrent's read, and then nothing wakes you at the merge.
+    before the move to `Human Review`, so that the merge wakes you (§1 `Done`).
 - **The PR body** describes the total scope and has no "Testing" section that restates the workpad.
-  Its first two lines are the hidden marker `<!-- torrent-issue: PAYICONS-<n> -->` and the ticket link
-  `🌊 [PAYICONS-<n>](<issue url>)`, so the link is the first line a reader sees. Its last line, after a
-  blank line, is `Requested by <Name> <email>` naming the requester. Every link to a Torrent issue
-  takes the `🌊 [KEY](url)` form.
-  - A PR that changes what a user sees has a `## Screenshots` section with current running-app
-    evidence. Publish each image or video with `torrent artifact publish <id> <file> --caption "…"`
-    and embed the public URL that `torrent artifact show <artifact-id>` prints.
+  Its first line is the hidden marker `<!-- torrent-issue: PAYICONS-<n> -->`, on its own line. It
+  has no visible Torrent link and no `Requested by` line, because this repository is public: the
+  ticket links the PR (`torrent link add`), so the PR does not need to link back.
+  - An icon PR shows the icon in its diff and in the template's comparison block (§10). Publish
+    the render sheet to the ticket with `torrent artifact publish <id> <file> --caption "…"`, and
+    do not embed Torrent artifact URLs in the PR.
   - A PR that changes internals with no visible result, such as a data flow, a contract or a
     lifecycle, has a short `## Architecture` section: what moves from what to what, why, and what
     stays the same, with one `mermaid` diagram of the part that changes.
-- **Required checks.** GitHub requires `<required checks>` on `master`. Torrent does not read
+- **Required checks.** GitHub requires no named check on `master`, so treat every job of the `CI`
+  workflow and `PR file scope check` as required (§10). Torrent does not read
   GitHub checks: the issue shows them as unavailable, and `torrent session wait <id> --checks` is
   refused (`unsupported_for_repository`). Read them yourself with
   `torrent github pr snapshot --pr <n>`; `gh pr checks <n>` links each run. Read a failure from its
@@ -305,13 +316,13 @@ Move to `Human Review` only when:
 
 - every `acceptance` entry is checked with evidence, and every `validation` entry with its
   command's result;
-- a PR that changes what a user sees has a `## Screenshots` section with current evidence, and a PR
-  that changes internals only has a current `## Architecture` section;
+- the render sheet of §10 step 5 is on the ticket, and the approvals of §10 step 7 are recorded
+  on it;
 - every commit you wrote carries the requester's `Co-authored-by` trailer, and the PR body starts
-  with the ticket link and ends with `Requested by`;
-- the PR is linked to the ticket and marked ready, and on a public repository the merge wakeup is
-  set (§4);
-- `<required checks>` pass on the current head, as `torrent github pr snapshot` reads them;
+  with the hidden ticket marker and has no internal detail (see "This repository is public");
+- the PR is linked to the ticket and marked ready, and the merge wakeup is set (§4);
+- the `CI` jobs and `PR file scope check` pass on the current head, as `torrent github pr snapshot`
+  reads them;
 - every piece of feedback is swept (§5).
 
 Work you could not finish is `Blocked on Human` (§8). A ticket whose PR merged with nothing left to
@@ -319,13 +330,74 @@ do is `Done` (§1).
 
 ## 10. Working in payment_icons
 
-<!-- Replace this section with the repository's own: one screen at most, pointing at AGENTS.md for
-detail. Say how dependencies install in a new worktree, the exact validation commands, what runs in
-CI only, what a PR here is routinely rejected for, and the title form the repository uses. -->
+This repository is a Rails engine that ships payment-method icons as SVG files. A ticket here adds
+or changes one icon. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before your first edit. It is
+binding, and its 20 tests enforce most of it. The repository has no `AGENTS.md`.
 
-Read [`AGENTS.md`](AGENTS.md) before your first edit. It is binding: a PR that trips a rule it
-carries comes back.
+- **Setup.** The operator's clone has `origin` at `activemerchant/payment_icons` and a remote named
+  `fork` at the operator's fork, because Shopify accounts cannot push to `origin`. In a new
+  worktree, run `bundle install` (Ruby from `.ruby-version`). Run SVGO as `npx --yes svgo@1.3.2`,
+  never as a global install.
+- **Validation.** Before every commit, run
+  `CHANGED_ICONS="<name>" NEW_ICONS="<name>" bundle exec rails test` for a new icon
+  (`CHANGED_ICONS="<name>"` alone for a changed icon) and `bundle exec rake lint:file_scope`.
+- **CI only.** The `CI` workflow runs the tests on Ruby 3.3 and 3.4 with each of the three
+  gemfiles, and `PR file scope check` runs on each PR.
+- **Title.** `Add <Label> icon`, or `Update <Label> icon`.
 
-- **Setup.** `<install command>` in a new worktree.
-- **Validation.** `<check command>` before every commit.
-- **CI only.** `<suites that run in CI only>`.
+**Push and open from the fork.** These rules replace the Push and Open items of §4.
+
+- Push with `torrent github push --remote fork`. When `git remote get-url fork` fails, post a
+  blocker brief that asks the operator to add the remote, and move to `Blocked on Human` (§8).
+- `torrent github pr open` does not find a PR whose head is in a fork. So first run
+  `gh pr list --repo activemerchant/payment_icons --head <branch> --state open`, and use the PR
+  that it lists. Only when it lists none, run
+  `torrent github pr open --repo github.com/activemerchant/payment_icons --draft --base master --head <fork owner>:<branch> --title "<title>" --body-file <file>`,
+  where `<fork owner>` is the owner in `git remote get-url fork`.
+- Give `--repo github.com/activemerchant/payment_icons` to every `torrent github pr` command.
+- Write the PR body from `.github/PULL_REQUEST_TEMPLATE.md`, with the hidden ticket marker of §4
+  as its first line. Name the source of the artwork in public words, such as "supplied by the
+  brand", with no contact's name or email. Put the new icon's SVG beside the Visa example in the
+  template's comparison block. For "Who are you working with at Shopify", give GitHub handles only.
+- Do not request reviewers on GitHub. Ask for a reviewer on the ticket.
+
+**The icon steps.** Do them in this order.
+
+1. **Source.** The description or a comment names the source of the artwork: the brand owner's
+   file, or a person's recorded choice of another source. When neither names it, ask on the ticket
+   and move to `Blocked on Human`. Never draw, trace or generate a logo, and never take one from a
+   photo of a card. Publish the source file to the ticket, with its source in the caption.
+2. **Name.** Confirm the `name` and `label` with the issue that uses the icon, which the
+   description names. When that issue has not decided them, ask on the ticket (§3 item 9).
+3. **Two commits.** First commit the source SVG exactly as you received it
+   (`Add original <Label> artwork`). Then commit the converted icon and its `db/payment_icons.yml`
+   entry (`Add <Label> icon`). The reviewer then sees only the changes that the rules need. Never
+   squash the two.
+4. **Convert.** Change the artwork only where CONTRIBUTING.md requires it:
+   `width="38" height="24" viewBox="0 0 38 24"`, one line, attributes in place of `<style>` and
+   classes, `role="img"`, `aria-labelledby="pi-<name>"`, a first child
+   `<title id="pi-<name>"><Label></title>`, ids that start with `pi-`, a white background and the
+   standard border. Then run SVGO with the flags in CONTRIBUTING.md. Keep the file below 10 KB.
+5. **Look.** Render the icon at 64, 32 and 20 px beside the Visa icon, and publish the sheet to the
+   ticket. When a part of the mark is not legible at 38 × 24, such as a ® sign, do not remove it
+   yourself. Ask on the PR and on the ticket: only the brand owner, or the person who chose the
+   source, decides.
+6. **Draft PR.** Push and open the draft PR as above, and make the checks pass.
+7. **Approvals.** The README says that only icons that the Shopify Partners team approves can get a
+   review or a merge. Mark the PR ready only when the ticket records both of these: the brand
+   owner's approval of the final icon and of its publication in this public library, or a person's
+   recorded choice to use the source without it; and the name of the Partners approver. When one is
+   missing, post a blocker brief with the render sheet and the missing items, and move to
+   `Blocked on Human`. When both are recorded, post a short PR comment that says what the brand
+   approved, with no names or emails, mark the PR ready, and move to `Human Review`.
+8. **After the merge.** This step adds to §1 `Done`. A merge does not release the icon. When the
+   merge wakeup fires, find the first release after the merge commit
+   (`gh release list --repo activemerchant/payment_icons`), and check that it holds the SVG and
+   the entry (`git show v<version>:app/assets/images/payment_icons/<name>.svg`). When no release
+   holds them, post a comment that asks for a release (a maintainer bumps the patch version, tags
+   it and ships it through ShipIt), add
+   `torrent wakeup add <id> 1d 3d 7d --reason "look for the payment_icons release of <name>"`, and
+   move to `Blocked on Human`. When a release holds them, post the version, the release link and
+   the asset link on this ticket, and with `--no-wake` on the issue that uses the icon: this file
+   is your instruction to write that comment. Then move to `Done`. The update of Shopify's own
+   apps belongs to that issue, not to this one.
