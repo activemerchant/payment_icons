@@ -12,7 +12,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 
-from fetch_pr_svgs import ICONS_DIRECTORY, REGISTRY_PATH, git_blob_sha, save
+from fetch_pr_svgs import ICONS_DIRECTORY, REGISTRY_PATH, git_blob_sha, label_changed_names, label_svg_record, save
 
 
 def git(clone, *args, raw=False):
@@ -80,12 +80,30 @@ def collect(clone, base='origin/master'):
     else:
         payloads['registry/base/' + REGISTRY_PATH] = raw
         registry['base'] = {'commit': merge_base, 'blob_sha': git_blob_sha(raw), 'size_bytes': len(raw), 'local_path': 'registry/base/' + REGISTRY_PATH}
+    # A label change must match the SVG title, also when the SVG itself is unchanged.
+    label_svgs = []
+    if registry['head'] is not None and registry['base'] is not None and registry['head']['blob_sha'] != registry['base']['blob_sha']:
+        in_diff = {entry['path'] for entry in entries}
+        try:
+            names = label_changed_names(payloads[registry['head']['local_path']], payloads[registry['base']['local_path']])
+        except ImportError:
+            # Without PyYAML the label SVGs are unknown; inspect_pr_naming.py reports the label check as not_checked.
+            names, label_svgs = [], None
+        for name in names:
+            path = ICONS_DIRECTORY + name + '.svg'
+            if path in in_diff or not (clone / path).is_file():
+                continue
+            raw = (clone / path).read_bytes()
+            local_path, record = label_svg_record(path, raw, 'working-tree')
+            payloads[local_path] = raw
+            label_svgs.append(record)
     icons = clone / ICONS_DIRECTORY
     head_icons = sorted(ICONS_DIRECTORY + item.name for item in icons.iterdir() if item.is_file()) if icons.is_dir() else []
     base_icons = sorted(line for line in git(clone, 'ls-tree', '-r', '--name-only', merge_base, '--', ICONS_DIRECTORY).splitlines() if line)
     manifest = {
         'source': 'local', 'clone': str(clone), 'head_sha': head, 'merge_base_sha': merge_base, 'base_ref': base,
         'svg_files': entries, 'deleted_svg_files': deleted, 'payment_icons_registry': registry,
+        'label_svg_files': label_svgs,
         'head_icon_files': head_icons, 'base_icon_files': base_icons,
     }
     return manifest, payloads

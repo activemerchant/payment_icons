@@ -69,6 +69,31 @@ def registry_record(api, repo, files, commit, local_path, payloads):
     return {'commit': commit, 'blob_sha': sha, 'size_bytes': len(raw), 'local_path': local_path}
 
 
+def label_changed_names(head_raw, base_raw):
+    """Names of existing registry entries whose label differs between the merge base and the head.
+
+    Unparseable registries give no names here; inspect_pr_naming.py reports the parse failure.
+    """
+    import yaml
+
+    def labels(raw):
+        records = yaml.safe_load(raw) if raw is not None else None
+        if not isinstance(records, list):
+            raise ValueError('not a list')
+        return {record['name']: record.get('label') for record in records if isinstance(record, dict) and isinstance(record.get('name'), str)}
+
+    try:
+        head, base = labels(head_raw), labels(base_raw)
+    except (yaml.YAMLError, ValueError, UnicodeError):
+        return []
+    return sorted(name for name in head if name in base and head[name] != base[name])
+
+
+def label_svg_record(path, raw, commit):
+    local_path = 'labels/' + path
+    return local_path, {'path': path, 'commit': commit, 'blob_sha': git_blob_sha(raw), 'size_bytes': len(raw), 'local_path': local_path}
+
+
 def collect(url, api=gh_json):
     repo, number = parse_pr_url(url)
     endpoint = f'repos/{repo}/pulls/{number}'
@@ -112,12 +137,31 @@ def collect(url, api=gh_json):
     registry['base'] = registry_record(api, repo, base_files, merge_base, 'registry/base/' + REGISTRY_PATH, payloads)
     if registry['head'] is not None:
         registry['source_url'] = f'https://github.com/{repo}/blob/{head}/{REGISTRY_PATH}'
+    # A label change must match the SVG title, also when the SVG itself is not in the PR.
+    label_svgs = []
+    if registry['head'] is not None and registry['base'] is not None and registry['head']['blob_sha'] != registry['base']['blob_sha']:
+        in_diff = {entry['path'] for entry in entries}
+        try:
+            names = label_changed_names(payloads[registry['head']['local_path']], payloads[registry['base']['local_path']])
+        except ImportError:
+            # Without PyYAML the label SVGs are unknown; inspect_pr_naming.py reports the label check as not_checked.
+            names, label_svgs = [], None
+        for name in names:
+            path = ICONS_DIRECTORY + name + '.svg'
+            if path in in_diff or path not in head_files:
+                continue
+            sha = check_sha(head_files[path])
+            raw = decode_blob(api(f'repos/{repo}/git/blobs/{sha}'), sha)
+            local_path, record = label_svg_record(path, raw, head)
+            payloads[local_path] = raw
+            label_svgs.append(record)
     if api(endpoint)['head']['sha'] != head:
         raise ValueError('PR head changed during retrieval. Retry before issuing a report.')
     manifest = {
         'source': 'pull_request', 'pr_url': f'https://github.com/{repo}/pull/{number}', 'repository': repo, 'number': number,
         'head_sha': head, 'merge_base_sha': merge_base, 'title': pr['title'], 'body': pr.get('body'), 'changed_files': len(files),
         'svg_files': entries, 'deleted_svg_files': deleted, 'payment_icons_registry': registry,
+        'label_svg_files': label_svgs,
         'head_icon_files': sorted(path for path in head_files if path.startswith(ICONS_DIRECTORY)),
         'base_icon_files': sorted(path for path in base_files if path.startswith(ICONS_DIRECTORY)),
     }

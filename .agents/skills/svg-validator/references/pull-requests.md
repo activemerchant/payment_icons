@@ -5,10 +5,10 @@ A PR URL or number is sufficient input. Resolve shorthand using the default repo
 Fetch with the authenticated GitHub CLI:
 
 ```bash
-python3 "$SKILL_DIR/scripts/fetch_pr_svgs.py" 'https://github.com/OWNER/REPO/pull/NUMBER' --output '/path/to/new/review/source-download'
+uv run --no-config --no-project --default-index https://pypi.org/simple --with pyyaml python "$SKILL_DIR/scripts/fetch_pr_svgs.py" 'https://github.com/OWNER/REPO/pull/NUMBER' --output '/path/to/new/review/source-download'
 ```
 
-The helper downloads immutable Git blobs for the changed SVGs, and `db/payment_icons.yml` at the PR head and at the merge base, whether or not the PR changes it. It verifies byte counts and Git object hashes and writes bytes without stripping whitespace or converting line endings. It records the head and merge-base commits, source links, original filenames, renames, deleted files, registry-change status, and the icon files at the head and the merge base in `manifest.json`. It refuses an incomplete file list or a PR head change during retrieval. Private PRs require existing GitHub CLI access; do not request raw SVG paste as the default workflow.
+The helper downloads immutable Git blobs for the changed SVGs, and `db/payment_icons.yml` at the PR head and at the merge base, whether or not the PR changes it. It verifies byte counts and Git object hashes and writes bytes without stripping whitespace or converting line endings. It records the head and merge-base commits, source links, original filenames, renames, deleted files, registry-change status, and the icon files at the head and the merge base in `manifest.json`. When the registry changes the `label` of an existing entry, it also downloads that SVG at the head (`label_svg_files`), so that `inspect_pr_naming.py` can compare its title with the new label. It refuses an incomplete file list or a PR head change during retrieval. Private PRs require existing GitHub CLI access; do not request raw SVG paste as the default workflow.
 
 Run `inspect_svg.py` against the downloaded files. Do not use GitHub HTML, diff text, screenshots, or copied rendered markup as the source. Browser soft wrapping and wrapped base64 transport do not introduce SVG line breaks. Internal LF, CRLF, or CR still fail the single-line check. One terminal line ending is accepted under the existing rule. Preserve source bytes when copying them into per-icon report folders.
 
@@ -17,7 +17,7 @@ Run `inspect_svg.py` against the downloaded files. Do not use GitHub HTML, diff 
 In a clone of the repository, build the same download from the working tree. It compares the working tree, including uncommitted and untracked files, with the merge base of `HEAD` and the base branch (default `origin/master`; run `git fetch origin master` first):
 
 ```bash
-python3 "$SKILL_DIR/scripts/collect_local_changes.py" --clone /path/to/payment_icons --output '/path/to/new/review/source-download'
+uv run --no-config --no-project --default-index https://pypi.org/simple --with pyyaml python "$SKILL_DIR/scripts/collect_local_changes.py" --clone /path/to/payment_icons --output '/path/to/new/review/source-download'
 ```
 
 The manifest has the same format as the PR download, with `"source": "local"` and no source links. Run `inspect_svg.py` and the naming check below on it in the same way. Also run the repository's own checks from `CONTRIBUTING.md`: `CHANGED_ICONS="<names>" NEW_ICONS="<new names>" bundle exec rails test` and `bundle exec rake lint:file_scope`. A local report covers the working tree at the time of the run; check again after each change.

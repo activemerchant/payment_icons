@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from collect_local_changes import collect as collect_local
 from fetch_pr_svgs import collect
@@ -18,6 +19,7 @@ BASE = 'c' * 40
 MERGE_BASE = 'd' * 40
 PR_URL = 'https://github.com/example/payment_icons/pull/1'
 ICONS = 'app/assets/images/payment_icons/'
+TITLED_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><title id="pi-netsqr">%s</title></svg>'
 BASE_REGISTRY = b'- name: netsqr\n  label: NETS QR\n  group: other\n- name: apple_pay\n  label: Apple Pay\n  group: wallets\n'
 
 
@@ -38,12 +40,14 @@ def blob(raw):
     return sha, {'encoding': 'base64', 'sha': sha, 'size': len(raw), 'content': base64.b64encode(raw).decode()}
 
 
-def fake_api(registry=True, filename='netsqr.svg', corrupt_registry=False, moving_head=False):
-    head_registry = BASE_REGISTRY.replace(b'\n', b'\r\n') if registry else BASE_REGISTRY
+def fake_api(registry=True, filename='netsqr.svg', corrupt_registry=False, moving_head=False, head_registry=None, svg_changed=True, svg=b'<svg/>\n'):
+    if head_registry is None:
+        head_registry = BASE_REGISTRY.replace(b'\n', b'\r\n') if registry else BASE_REGISTRY
     files, blobs = [], {}
-    svg_sha, svg_blob = blob(b'<svg/>\n')
+    svg_sha, svg_blob = blob(svg)
     blobs[svg_sha] = svg_blob
-    files.append({'filename': ICONS + filename, 'status': 'modified', 'sha': svg_sha})
+    if svg_changed:
+        files.append({'filename': ICONS + filename, 'status': 'modified', 'sha': svg_sha})
     head_sha, head_blob = blob(head_registry)
     base_sha, base_blob = blob(BASE_REGISTRY)
     blobs[head_sha], blobs[base_sha] = head_blob, base_blob
@@ -191,6 +195,49 @@ class NamingTests(unittest.TestCase):
         self.assertEqual(entry['status'], 'fail')
         self.assertEqual(result['result'], 'FAIL')
 
+    def label_change(self, svg_sources):
+        data = manifest(registry_changed=True)
+        data['svg_files'] = []
+        head = BASE_REGISTRY.replace(b'label: NETS QR', b'label: NETS QR New')
+        result = inspect(data, head, BASE_REGISTRY, svg_sources)
+        return result, next(check for check in result['registry_checks'] if check['check'] == 'label_title')
+
+    def test_label_change_with_mismatched_title_fails(self):
+        result, check = self.label_change({ICONS + 'netsqr.svg': TITLED_SVG % b'NETS QR'})
+        self.assertEqual(check['status'], 'fail')
+        self.assertEqual(result['result'], 'FAIL')
+
+    def test_label_change_with_matching_title_passes(self):
+        result, check = self.label_change({ICONS + 'netsqr.svg': TITLED_SVG % b'NETS QR New'})
+        self.assertEqual(check['status'], 'pass')
+        self.assertEqual(result['result'], 'PASS')
+
+    def test_label_change_without_svg_bytes_is_incomplete(self):
+        result, check = self.label_change(None)
+        self.assertEqual(check['status'], 'not_checked')
+        self.assertEqual(result['result'], 'INCOMPLETE')
+
+    def test_pr_label_change_collects_unchanged_svg(self):
+        head = BASE_REGISTRY.replace(b'label: NETS QR', b'label: NETS QR New')
+        for title, expected in ((b'NETS QR', 'FAIL'), (b'NETS QR New', 'PASS')):
+            with self.subTest(title=title):
+                data, payloads = collect(PR_URL, fake_api(head_registry=head, svg_changed=False, svg=TITLED_SVG % title))
+                self.assertEqual(data['svg_files'], [])
+                self.assertEqual([record['path'] for record in data['label_svg_files']], [ICONS + 'netsqr.svg'])
+                registry = data['payment_icons_registry']
+                sources = {record['path']: payloads[record['local_path']] for record in data['label_svg_files']}
+                result = inspect(data, payloads[registry['head']['local_path']], payloads[registry['base']['local_path']], sources)
+                self.assertEqual(result['result'], expected)
+
+    def test_pr_label_change_without_pyyaml_is_incomplete(self):
+        head = BASE_REGISTRY.replace(b'label: NETS QR', b'label: NETS QR New')
+        with mock.patch('fetch_pr_svgs.label_changed_names', side_effect=ImportError('yaml')):
+            data, payloads = collect(PR_URL, fake_api(head_registry=head, svg_changed=False, svg=TITLED_SVG % b'NETS QR New'))
+        self.assertIsNone(data['label_svg_files'])
+        registry = data['payment_icons_registry']
+        result = inspect(data, payloads[registry['head']['local_path']], payloads[registry['base']['local_path']], {})
+        self.assertEqual(result['result'], 'INCOMPLETE')
+
     def test_changed_entry_with_invalid_group_fails(self):
         data = manifest(registry_changed=True)
         data['svg_files'] = []
@@ -252,7 +299,8 @@ class LocalChangeTests(unittest.TestCase):
     def run_local(self):
         data, payloads = collect_local(self.clone, 'master')
         registry = data['payment_icons_registry']
-        return data, inspect(data, payloads[registry['head']['local_path']], payloads[registry['base']['local_path']])
+        sources = {record['path']: payloads[record['local_path']] for record in data['svg_files'] + data['label_svg_files']}
+        return data, inspect(data, payloads[registry['head']['local_path']], payloads[registry['base']['local_path']], sources)
 
     def test_untracked_new_icon_with_entry_passes(self):
         (self.clone / ICONS / 'newpay.svg').write_bytes(b'<svg/>')
@@ -283,6 +331,20 @@ class LocalChangeTests(unittest.TestCase):
         entry = next(check for check in result['registry_checks'] if check.get('name') == 'netsqr')
         self.assertEqual(entry['status'], 'fail')
         self.assertEqual(result['result'], 'FAIL')
+
+    def test_label_change_checks_unchanged_svg_title(self):
+        for title, expected in ((b'NETS QR', 'FAIL'), (b'NETS QR New', 'PASS')):
+            with self.subTest(title=title):
+                (self.clone / ICONS / 'netsqr.svg').write_bytes(TITLED_SVG % title)
+                self.git('commit', '-q', '-am', 'title')
+                (self.clone / 'db/payment_icons.yml').write_bytes(BASE_REGISTRY.replace(b'label: NETS QR', b'label: NETS QR New'))
+                data, result = self.run_local()
+                self.assertEqual(data['svg_files'], [])
+                self.assertEqual([record['path'] for record in data['label_svg_files']], [ICONS + 'netsqr.svg'])
+                check = next(check for check in result['registry_checks'] if check['check'] == 'label_title')
+                self.assertEqual(check['status'], 'pass' if expected == 'PASS' else 'fail')
+                self.assertEqual(result['result'], expected)
+                self.git('checkout', '-q', '--', 'db/payment_icons.yml')
 
     def test_committed_rename_of_existing_icon_fails(self):
         self.git('checkout', '-q', '-b', 'work')

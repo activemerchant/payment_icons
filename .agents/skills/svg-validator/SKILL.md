@@ -76,6 +76,7 @@ Require a border element directly under the root: a `path` with an `opacity` att
 - Each submitted SVG must have exactly one entry in `db/payment_icons.yml` at the reviewed revision whose `name:` equals the filename without `.svg`, including case. This applies also when the change does not touch the YAML: a new SVG without an entry is a FAIL. Compare against `name:`, not the human-readable `label:` or SVG title.
 - Each added or changed registry entry must have an SVG at the reviewed revision, a `label`, and a `group` from `CONTRIBUTING.md`, and a new entry's name must follow the new-icon rule. Check these also when no SVG changes. Malformed YAML is a FAIL.
 - Each retained registry entry must still have its SVG at the reviewed revision. A PR that deletes an SVG and keeps its entry is a FAIL.
+- When the `label` of an existing entry changes, the SVG title must equal the new label exactly, also when the SVG is not in the change. The download tools collect that SVG (`label_svg_files` in `manifest.json`). A mismatch is a FAIL. When the SVG bytes are missing, the check is `Not checked` and the result is INCOMPLETE.
 - Use `scripts/inspect_pr_naming.py` on a download from `scripts/fetch_pr_svgs.py` (a PR) or `scripts/collect_local_changes.py` (a local clone), as `references/pull-requests.md` describes. For pasted SVGs without a filename or registry, mark these checks `Not applicable`; do not invent a filename.
 
 ### Format, size, and quality

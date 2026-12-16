@@ -8,6 +8,8 @@ The rules follow the repository's CI tests (test/unit/payment_icon_test.rb):
 - Each submitted SVG has exactly one registry entry whose name is the filename without .svg.
 - Each added or changed registry entry has an SVG, a label and a valid group.
 - Each retained registry entry still has its SVG, so a deleted SVG fails.
+- When an existing entry's label changes, its SVG title must equal the new label, also when the SVG
+  is not in the change (test/unit/payment_icon_test.rb). Without the SVG bytes the check is not_checked.
 """
 
 import argparse
@@ -16,6 +18,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
+import xml.etree.ElementTree as ET
 
 import yaml
 
@@ -104,7 +107,34 @@ def svg_check(entry, head_names, base_names, base_icons, registry_error):
     return check
 
 
-def registry_checks(registry, head_records, base_records, head_error, base_error, head_icon_stems):
+def svg_title(raw):
+    """Return the text of the first title element, or raise ValueError."""
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as error:
+        raise ValueError(f'The SVG cannot be parsed: {error}')
+    for element in root.iter():
+        if element.tag.rsplit('}', 1)[-1] == 'title':
+            return ''.join(element.itertext())
+    raise ValueError('The SVG has no title element.')
+
+
+def label_title_check(name, label, svg_sources):
+    path = f'{ICONS_DIRECTORY}/{name}.svg'
+    check = {'check': 'label_title', 'name': name, 'label': label}
+    if svg_sources is None or path not in svg_sources:
+        return dict(check, status='not_checked', reason=f'The label of {name} changes, but the bytes of {path} were not collected, so its title cannot be compared. Retrieve the change again with fetch_pr_svgs.py or collect_local_changes.py.')
+    try:
+        title = svg_title(svg_sources[path])
+    except ValueError as error:
+        return dict(check, status='fail', reason=f'{path}: {error}')
+    check['title'] = title
+    if title != label:
+        return dict(check, status='fail', reason=f'The label of {name} is {label!r}, but the title in {path} is {title!r}. They must match exactly.')
+    return dict(check, status='pass')
+
+
+def registry_checks(registry, head_records, base_records, head_error, base_error, head_icon_stems, svg_sources=None):
     checks = []
     if registry.get('status') == 'removed' or registry.get('head') is None:
         return [{'check': 'registry_present', 'status': 'fail', 'reason': 'payment_icons.yml is missing at the reviewed revision.'}]
@@ -142,10 +172,13 @@ def registry_checks(registry, head_records, base_records, head_error, base_error
         if problems:
             check['reasons'] = problems
         checks.append(check)
+        if kind == 'changed' and name in head_icon_stems and record.get('label') != base_by_name[name].get('label') and isinstance(record.get('label'), str):
+            checks.append(label_title_check(name, record['label'], svg_sources))
     return checks
 
 
-def inspect(manifest, head_raw=None, base_raw=None):
+def inspect(manifest, head_raw=None, base_raw=None, svg_sources=None):
+    """svg_sources maps repository paths to the SVG bytes of svg_files and label_svg_files."""
     registry = manifest.get('payment_icons_registry')
     if registry is None or 'head' not in registry or 'head_icon_files' not in manifest:
         raise ValueError('Manifest predates registry checks. Retrieve it again with fetch_pr_svgs.py or collect_local_changes.py.')
@@ -160,7 +193,7 @@ def inspect(manifest, head_raw=None, base_raw=None):
     base_icons = set(manifest.get('base_icon_files', []))
     head_icon_stems = {PurePosixPath(path).stem for path in manifest['head_icon_files'] if PurePosixPath(path).suffix == '.svg'}
     checks = [svg_check(entry, head_names, base_names, base_icons, head_error) for entry in manifest['svg_files']]
-    registry_results = registry_checks(registry, head_records, base_records, head_error, base_error, head_icon_stems)
+    registry_results = registry_checks(registry, head_records, base_records, head_error, base_error, head_icon_stems, svg_sources)
     failed = any(check['result'] == 'FAIL' for check in checks) or any(check['status'] == 'fail' for check in registry_results)
     incomplete = any(check['status'] == 'not_checked' for check in registry_results)
     return {
@@ -182,13 +215,24 @@ def read_registry(download, record):
     return raw
 
 
+def read_svg_sources(download, manifest):
+    sources = {}
+    for record in (manifest.get('svg_files') or []) + (manifest.get('label_svg_files') or []):
+        raw = (download / record['local_path']).read_bytes()
+        if len(raw) != record['size_bytes'] or hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest() != record['blob_sha']:
+            raise ValueError(f'SVG bytes at {record["local_path"]} no longer match the recorded Git blob.')
+        sources[record['path']] = raw
+    return sources
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('download', type=Path, help='Directory created by fetch_pr_svgs.py or collect_local_changes.py.')
     args = parser.parse_args()
     manifest = json.loads((args.download / 'manifest.json').read_text())
     registry = manifest.get('payment_icons_registry', {})
-    result = inspect(manifest, read_registry(args.download, registry.get('head')), read_registry(args.download, registry.get('base')))
+    result = inspect(manifest, read_registry(args.download, registry.get('head')), read_registry(args.download, registry.get('base')),
+                     read_svg_sources(args.download, manifest))
     print(json.dumps(result, indent=2))
 
 
