@@ -1,0 +1,4 @@
+interface:
+  display_name: "Payment Icon SVG Validator"
+  short_description: "Validate payment icon SVGs and write reports with validation images"
+  default_prompt: "Use $svg-validator to validate this SVG or PR. Deliver a local report unless I ask you to post it to the PR."

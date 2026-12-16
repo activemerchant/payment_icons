@@ -1,0 +1,38 @@
+name: svg-validator skill
+
+# Runs the Python tests of the svg-validator agent skill. The skill's renderer needs macOS
+# (sandbox-exec and the macOS Arial fonts) and rsvg-convert, so the job runs on macOS.
+on:
+  pull_request:
+    paths:
+      - '.agents/skills/svg-validator/**'
+      - '.github/workflows/svg-validator-skill.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - '.agents/skills/svg-validator/**'
+      - '.github/workflows/svg-validator-skill.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: svg-validator skill tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          brew install librsvg
+          python -m pip install pyyaml pillow
+
+      - name: Run tests
+        run: python -m unittest discover -v -s .agents/skills/svg-validator/scripts -p 'test_*.py'
