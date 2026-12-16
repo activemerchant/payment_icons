@@ -392,7 +392,7 @@
   group: other
 -
   name: duskpay
-  label: DuskPay
+  label: DUSKPay powered by Newpay
   group: other
 -
   name: klarna
@@ -657,6 +657,10 @@
 -
   name: bancontact
   label: Bancontact
+  group: other
+-
+  name: billinkpaynlversion
+  label: Billink (Pay.nl version)
   group: other
 -
   name: in3
@@ -3583,6 +3587,10 @@
   label: Togocel
   group: wallets
 -
+  name: sppxspllogoincube
+  label: ShopeePay and SPayLater
+  group: other
+-
   name: scorebnpl
   label: Score BNPL
   group: other
@@ -3626,3 +3634,59 @@
   name: illicado
   label: Illicado
   group: other
+-
+  name: resurs
+  label: Resurs
+  group: other
+-
+  name: edahabiacard
+  label: edahabiacard
+  group: credit_cards
+-
+  name: carteinterbancaire
+  label: carteInterbancaire
+  group: credit_cards
+-
+  name: aircash
+  label: Aircash
+  group: other
+-
+  name: kekspay
+  label: KEKS Pay
+  group: other
+-
+  name: ips
+  label: IPS
+  group: bank_transfers
+-
+  name: pis
+  label: PIS
+  group: bank_transfers
+-
+  name: pagaleve
+  label: Pagaleve
+  group: other
+-
+  name: netsqr
+  label: NETS QR
+  group: other
+-
+  name: phonepe
+  label: PhonePe
+  group: wallets
+-
+  name: prestamobancoazteca
+  label: Préstamo Banco Azteca
+  group: other
+-
+  name: milpay
+  label: milpay
+  group: other
+-
+  name: smilepay
+  label: SmilePay
+  group: other
+-
+  name: troy
+  label: TROY
+  group: credit_cards
