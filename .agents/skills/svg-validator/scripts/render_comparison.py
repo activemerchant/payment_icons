@@ -2,7 +2,10 @@
 """Render a payment icon preview or a comparison for a visible correction."""
 
 import argparse
+import base64
+import binascii
 from decimal import Decimal, ROUND_HALF_UP
+import io
 import json
 import math
 from pathlib import Path
@@ -32,6 +35,31 @@ def number(value):
     return result if math.isfinite(result) and result > 0 else None
 
 
+PNG_DATA_PREFIX = 'data:image/png;base64,'
+PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
+
+
+def embedded_png(value):
+    """Return True for a data:image/png;base64 reference that decodes to a valid PNG."""
+    if not value.startswith(PNG_DATA_PREFIX):
+        return False
+    payload = re.sub(r'\s+', '', value[len(PNG_DATA_PREFIX):])
+    try:
+        data = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError('Preview skipped for embedded PNG data that is not valid base64.')
+    if not data.startswith(PNG_SIGNATURE):
+        raise ValueError('Preview skipped for embedded data that is not a PNG.')
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != 'PNG':
+                raise ValueError('Preview skipped for embedded data that is not a PNG.')
+            image.verify()
+    except (OSError, SyntaxError, Image.DecompressionBombError):
+        raise ValueError('Preview skipped for embedded PNG data that cannot be decoded.')
+    return True
+
+
 def inspect_source(path, raw=None):
     """Check render inputs without changing the submitted SVG."""
     if raw is None:
@@ -53,8 +81,11 @@ def inspect_source(path, raw=None):
             if name.startswith('on') or name == 'base':
                 raise ValueError(f'Preview skipped for active or base attributes: {name}.')
             if name in {'href', 'src'} and not value.startswith('#'):
-                raise ValueError('Preview skipped for nonlocal resource references.')
-        css = '\n'.join(element.attrib.values())
+                # An embedded PNG in <image> is allowed with an advisory; it has no external resource.
+                if not (tag == 'image' and name == 'href' and embedded_png(value)):
+                    raise ValueError('Preview skipped for nonlocal resource references.')
+        css = '\n'.join(value for key, value in element.attrib.items()
+                         if not (tag == 'image' and local_name(key).lower() == 'href' and value.startswith(PNG_DATA_PREFIX)))
         if tag == 'style':
             css += '\n' + ''.join(element.itertext())
         css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)

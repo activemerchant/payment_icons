@@ -52,8 +52,10 @@ def fake_api(registry=True, filename='netsqr.svg', corrupt_registry=False, movin
     if registry:
         files.append({'filename': 'db/payment_icons.yml', 'status': 'modified', 'sha': head_sha})
     trees = {
-        HEAD: [{'path': 'db/payment_icons.yml', 'type': 'blob', 'sha': head_sha}, {'path': ICONS + filename, 'type': 'blob', 'sha': svg_sha}],
-        MERGE_BASE: [{'path': 'db/payment_icons.yml', 'type': 'blob', 'sha': base_sha}, {'path': ICONS + 'netsqr.svg', 'type': 'blob', 'sha': svg_sha}],
+        HEAD: [{'path': 'db/payment_icons.yml', 'type': 'blob', 'sha': head_sha}, {'path': ICONS + filename, 'type': 'blob', 'sha': svg_sha},
+               {'path': ICONS + 'apple_pay.svg', 'type': 'blob', 'sha': svg_sha}],
+        MERGE_BASE: [{'path': 'db/payment_icons.yml', 'type': 'blob', 'sha': base_sha}, {'path': ICONS + 'netsqr.svg', 'type': 'blob', 'sha': svg_sha},
+                     {'path': ICONS + 'apple_pay.svg', 'type': 'blob', 'sha': svg_sha}],
     }
     pr_calls = 0
 
@@ -178,6 +180,17 @@ class NamingTests(unittest.TestCase):
         self.assertIn('No SVG file', entry['reasons'][0])
         self.assertEqual(result['result'], 'FAIL')
 
+    def test_deleted_svg_with_retained_entry_fails(self):
+        data = manifest()
+        data['svg_files'] = []
+        data['deleted_svg_files'] = [ICONS + 'netsqr.svg']
+        data['head_icon_files'] = [ICONS + 'apple_pay.svg']
+        result = inspect(data, BASE_REGISTRY, BASE_REGISTRY)
+        entry = next(check for check in result['registry_checks'] if check.get('name') == 'netsqr')
+        self.assertEqual(entry['check'], 'retained_entry_svg')
+        self.assertEqual(entry['status'], 'fail')
+        self.assertEqual(result['result'], 'FAIL')
+
     def test_changed_entry_with_invalid_group_fails(self):
         data = manifest(registry_changed=True)
         data['svg_files'] = []
@@ -261,6 +274,15 @@ class LocalChangeTests(unittest.TestCase):
         data, result = self.run_local()
         self.assertEqual(data['svg_files'][0]['status'], 'modified')
         self.assertEqual(result['result'], 'PASS')
+
+    def test_deleted_icon_with_retained_entry_fails(self):
+        (self.clone / ICONS / 'netsqr.svg').unlink()
+        data, result = self.run_local()
+        self.assertEqual(data['deleted_svg_files'], [ICONS + 'netsqr.svg'])
+        self.assertEqual(result['checks'], [])
+        entry = next(check for check in result['registry_checks'] if check.get('name') == 'netsqr')
+        self.assertEqual(entry['status'], 'fail')
+        self.assertEqual(result['result'], 'FAIL')
 
     def test_committed_rename_of_existing_icon_fails(self):
         self.git('checkout', '-q', '-b', 'work')

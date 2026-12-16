@@ -1,6 +1,6 @@
 # Validate a GitHub pull request or local changes
 
-A PR URL or number is sufficient input. Resolve shorthand using the default repository and explicit overrides in `SKILL.md`, then pass the full URL to the fetcher below. For several PRs, run this workflow once per PR with separate review folders and comments. Validate the added, modified, and renamed SVGs at the PR head. List deleted SVGs separately; they have no submitted content to validate. Use the changed-file list rather than the PR title or description to determine scope.
+A PR URL or number is sufficient input. Resolve shorthand using the default repository and explicit overrides in `SKILL.md`, then pass the full URL to the fetcher below. For several PRs, run this workflow once per PR with separate review folders and comments. Validate the added, modified, and renamed SVGs at the PR head. List deleted SVGs separately; they have no submitted content to validate. `inspect_pr_naming.py` still checks the registry: a deleted SVG whose registry entry stays is a FAIL, and so is a removed entry of an existing icon. Use the changed-file list rather than the PR title or description to determine scope.
 
 Fetch with the authenticated GitHub CLI:
 

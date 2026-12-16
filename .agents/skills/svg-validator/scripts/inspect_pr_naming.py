@@ -7,6 +7,7 @@ The rules follow the repository's CI tests (test/unit/payment_icon_test.rb):
 - An existing icon keeps its name. A rename of an existing icon is a breaking change.
 - Each submitted SVG has exactly one registry entry whose name is the filename without .svg.
 - Each added or changed registry entry has an SVG, a label and a valid group.
+- Each retained registry entry still has its SVG, so a deleted SVG fails.
 """
 
 import argparse
@@ -119,11 +120,11 @@ def registry_checks(registry, head_records, base_records, head_error, base_error
     head_names = set(head_counts)
     for name in sorted(set(base_by_name) - head_names):
         checks.append({'check': 'existing_entry_kept', 'name': name, 'status': 'fail', 'reason': f'The change removes the existing entry name: {name}. Removing or renaming an existing icon breaks integrations.'})
-    if base_error:
-        return checks
     for record in head_records:
         name = record['name']
-        if base_by_name.get(name) == record:
+        if base_error or base_by_name.get(name) == record:
+            if name not in head_icon_stems:
+                checks.append({'check': 'retained_entry_svg', 'name': name, 'status': 'fail', 'reason': f'payment_icons.yml keeps name: {name}, but {ICONS_DIRECTORY}/{name}.svg does not exist at the reviewed revision. Restore the SVG; removing an existing icon breaks integrations.'})
             continue
         kind = 'changed' if name in base_by_name else 'added'
         problems = []
