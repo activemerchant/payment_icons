@@ -16,7 +16,7 @@ end
 
 APP_RAKEFILE = File.expand_path("../test/dummy/Rakefile", __FILE__)
 load 'rails/tasks/engine.rake'
-load 'rails/tasks/statistics.rake'
+load 'rails/tasks/statistics.rake' if Rails.gem_version < Gem::Version.new('8.1')
 
 Bundler::GemHelper.install_tasks
 
