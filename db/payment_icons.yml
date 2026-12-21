@@ -663,6 +663,10 @@
   label: Billink (Pay.nl version)
   group: other
 -
+  name: billinkfactoring
+  label: Billink Factoring
+  group: other
+-
   name: in3
   label: in3
   group: other
