@@ -171,6 +171,10 @@
   label: XRP
   group: cryptocurrencies
 -
+  name: nano
+  label: Nano
+  group: cryptocurrencies
+-
   name: amazon
   label: Amazon
   group: wallets
